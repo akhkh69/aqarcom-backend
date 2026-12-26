@@ -10,6 +10,7 @@ router.use('/uploads', require('./upload.routes'));
 router.use('/verification', require('./verification.routes'));
 router.use('/notifications', require('./notification.routes'));
 router.use('/admin', require('./admin.routes'));
+router.use('/payments', require('./payment.routes'));
 
 /** Lookup values for Android spinners / filters, plus the authoritative server time (BR-11). */
 router.get('/meta', (req, res) =>

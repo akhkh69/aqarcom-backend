@@ -45,6 +45,8 @@ function present(p, { viewer, isFavorite = false } = {}) {
     o.owner = ownerDoc ? { id: ownerId, fullName: ownerDoc.fullName } : { id: ownerId };
     o.contactLocked = true;
   }
+  o.isFeatured = !!o.featuredUntil && new Date(o.featuredUntil) > new Date();
+  if (!o.isFeatured) o.featuredUntil = null;
   o.isFavorite = !!isFavorite;
   o.isMine = !!viewer && String(viewer._id) === ownerId;
   if (!(viewer && (viewer.role === ROLES.ADMIN || o.isMine))) {
@@ -193,7 +195,9 @@ async function search(q, { skip, limit }, viewer) {
     });
     total = countRows[0] ? countRows[0].n : 0;
   } else {
-    const sort = q.sort === 'price_asc' ? { price: 1, createdAt: -1 } : q.sort === 'price_desc' ? { price: -1, createdAt: -1 } : { createdAt: -1 };
+    // FR-29 — featured listings come first, then the requested order
+    const order = q.sort === 'price_asc' ? { price: 1, createdAt: -1 } : q.sort === 'price_desc' ? { price: -1, createdAt: -1 } : { createdAt: -1 };
+    const sort = { featuredUntil: -1, ...order };
     [items, total] = await Promise.all([
       Property.find(filter).sort(sort).skip(skip).limit(limit).populate('owner', 'fullName phone whatsapp'),
       Property.countDocuments(filter),

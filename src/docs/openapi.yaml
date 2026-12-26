@@ -35,6 +35,8 @@ tags:
     description: FR-21, FR-26 (in-app store + FCM push)
   - name: Admin
     description: FR-24, FR-27, FR-28
+  - name: Payments
+    description: FR-29 (featured listings through Stripe)
   - name: Meta
 
 components:
@@ -749,6 +751,37 @@ paths:
       summary: Mark one as read
       parameters: [{ $ref: '#/components/parameters/id' }]
       responses: { '200': { description: OK } }
+
+  /payments/plans:
+    get:
+      tags: [Payments]
+      summary: Featured-listing plans with server-side prices (empty when Stripe is not configured)
+      security: []
+      responses: { '200': { description: OK } }
+  /payments/featured:
+    post:
+      tags: [Payments]
+      summary: Create a Stripe PaymentIntent to feature my listing (returns clientSecret for PaymentSheet)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [propertyId, planId], properties: { propertyId: { type: string }, planId: { type: string, enum: [week, half_month, month] } } } } } }
+      responses: { '201': { description: Created }, '403': { description: Not the owner }, '503': { description: Payments disabled } }
+  /payments/{id}/sync:
+    post:
+      tags: [Payments]
+      summary: Re-check the PaymentIntent with Stripe; features the listing once it succeeded
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { description: 'status = pending | paid | failed | canceled' } }
+  /payments/mine:
+    get:
+      tags: [Payments]
+      summary: My payments
+      parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }]
+      responses: { '200': { description: OK } }
+  /payments/webhook:
+    post:
+      tags: [Payments]
+      summary: Stripe webhook (signed with STRIPE_WEBHOOK_SECRET; payment_intent.succeeded / payment_failed)
+      security: []
+      responses: { '200': { description: OK }, '400': { description: Invalid signature } }
 
   /admin/stats:
     get: { tags: [Admin], summary: Aggregate indicators only (FR-28), responses: { '200': { description: OK } } }

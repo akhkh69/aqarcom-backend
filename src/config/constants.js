@@ -73,7 +73,24 @@ const NOTIFICATION_TYPES = Object.freeze({
   ACCOUNT_SUSPENDED: 'account_suspended',
   ACCOUNT_REACTIVATED: 'account_reactivated',
   ROLE_CHANGED: 'role_changed',
+  PAYMENT_SUCCEEDED: 'payment_succeeded', // FR-29
+  PAYMENT_FAILED: 'payment_failed', // FR-29
 });
+
+/** FR-29 — payment lifecycle mirrored from the Stripe PaymentIntent. */
+const PAYMENT_STATUS = Object.freeze({
+  PENDING: 'pending',
+  PAID: 'paid',
+  FAILED: 'failed',
+  CANCELED: 'canceled',
+});
+
+/** FR-29 — featured-listing plans. Prices are decided here on the server, never by the app. */
+const FEATURE_PLANS = Object.freeze([
+  { id: 'week', days: 7, amount: 5, label: 'تمييز لمدة أسبوع' },
+  { id: 'half_month', days: 15, amount: 9, label: 'تمييز لمدة 15 يوماً' },
+  { id: 'month', days: 30, amount: 15, label: 'تمييز لمدة شهر' },
+]);
 
 const ALLOWED_DOC_MIME = {
   'application/pdf': 'pdf',
@@ -95,6 +112,8 @@ module.exports = {
   TENDER_STATUS,
   EVALUATION_ENGINE,
   NOTIFICATION_TYPES,
+  PAYMENT_STATUS,
+  FEATURE_PLANS,
   ALLOWED_DOC_MIME,
   ALLOWED_IMAGE_MIME,
 };

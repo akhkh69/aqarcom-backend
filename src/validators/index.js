@@ -198,9 +198,16 @@ const admin = {
   verifications: Joi.object({ ...page, status: Joi.string().valid('pending', 'approved', 'rejected') }),
 };
 
+const payment = {
+  featured: Joi.object({
+    propertyId: objectId.required(),
+    planId: Joi.string().trim().max(40).required(),
+  }),
+};
+
 const common = {
   pageOnly: Joi.object(page),
   notifications: Joi.object({ ...page, unreadOnly: Joi.boolean() }),
 };
 
-module.exports = { objectId, auth, property, tender, bid, upload, admin, common };
+module.exports = { objectId, auth, property, tender, bid, upload, admin, payment, common };

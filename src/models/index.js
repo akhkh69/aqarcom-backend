@@ -11,6 +11,7 @@ const VerificationRequest = require('./VerificationRequest');
 const Notification = require('./Notification');
 const ModerationLog = require('./ModerationLog');
 const UploadSession = require('./UploadSession');
+const Payment = require('./Payment');
 
 module.exports = {
   User,
@@ -28,4 +29,5 @@ module.exports = {
   Notification,
   ModerationLog,
   UploadSession,
+  Payment,
 };
