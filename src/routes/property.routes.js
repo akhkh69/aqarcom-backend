@@ -3,10 +3,10 @@ const c = require('../controllers/property.controller');
 const validate = require('../middleware/validate');
 const upload = require('../middleware/upload');
 const { authenticate, optionalAuth, authorize } = require('../middleware/auth');
-const { ROLES } = require('../config/constants');
+const { ROLES, PUBLISHER_ROLES } = require('../config/constants');
 const v = require('../validators');
 
-const publisher = authorize(ROLES.PROPERTY_OWNER, ROLES.ADMIN);
+const publisher = authorize(...PUBLISHER_ROLES, ROLES.ADMIN);
 
 // public browsing (visitors allowed; phone hidden for them — BR-05)
 router.get('/', optionalAuth, validate(v.property.search, 'query'), c.search);

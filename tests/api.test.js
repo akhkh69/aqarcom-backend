@@ -587,3 +587,35 @@ describe('Full administration from the app', () => {
     expect(del.body.data.verificationStatus).toBe('none');
   });
 });
+
+describe('Publishing roles: property owners and project owners publish both', () => {
+  const tenderBody = () => ({ title: 'ترميم واجهة بناء', tenderType: 'construction', priceWeight: 60, durationWeight: 40, deadline: new Date(Date.now() + 3600e3).toISOString() });
+  const listingBody = { title: 'محل تجاري للبيع', propertyType: 'shop', purpose: 'sale', price: 30000, area: 40, city: 'حلب', latitude: 36.2, longitude: 37.15 };
+
+  test('property owner can create, manage and list tenders', async () => {
+    const t = await request(app).post(`${API}/tenders`).set(auth(users.landlord)).send(tenderBody());
+    expect(t.status).toBe(201);
+    expect((await request(app).get(`${API}/tenders/mine`).set(auth(users.landlord))).body.data.some((x) => x.id === t.body.data.id)).toBe(true);
+    expect((await request(app).patch(`${API}/tenders/${t.body.data.id}`).set(auth(users.landlord)).send({ title: 'ترميم واجهة بناء سكني' })).status).toBe(200);
+    expect((await request(app).get(`${API}/tenders`).set(auth(users.landlord))).status).toBe(200);
+  });
+
+  test('project owner can publish a property listing', async () => {
+    const r = await request(app).post(`${API}/properties`).set(auth(users.owner)).send(listingBody);
+    expect(r.status).toBe(201);
+    expect((await request(app).get(`${API}/properties/mine`).set(auth(users.owner))).status).toBe(200);
+  });
+
+  test('contractors and individuals still cannot publish', async () => {
+    expect((await request(app).post(`${API}/tenders`).set(auth(users.c1)).send(tenderBody())).status).toBe(403);
+    expect((await request(app).post(`${API}/properties`).set(auth(users.c1)).send(listingBody)).status).toBe(403);
+    expect((await request(app).post(`${API}/tenders`).set(auth(users.seeker)).send(tenderBody())).status).toBe(403);
+  });
+
+  test('admin may publish on behalf of either owner type', async () => {
+    const t = await request(app).post(`${API}/tenders`).set(auth(users.admin)).send({ ...tenderBody(), ownerId: users.landlord.id });
+    expect(t.status).toBe(201);
+    const p = await request(app).post(`${API}/properties`).set(auth(users.admin)).send({ ...listingBody, ownerId: users.owner.id });
+    expect(p.status).toBe(201);
+  });
+});

@@ -8,7 +8,7 @@ const env = require('../config/env');
 const ApiError = require('../utils/ApiError');
 const fileStore = require('../utils/fileStore');
 const { Property, Favorite, User } = require('../models');
-const { ROLES, CONTENT_STATUS, ALLOWED_IMAGE_MIME } = require('../config/constants');
+const { ROLES, PUBLISHER_ROLES, CONTENT_STATUS, ALLOWED_IMAGE_MIME } = require('../config/constants');
 
 const PUBLIC_IMAGE_PREFIX = '/files/';
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
@@ -71,7 +71,7 @@ async function create(user, data) {
   let owner = user._id;
   if (ownerId && user.role === ROLES.ADMIN) {
     const o = await User.findById(ownerId);
-    if (!o || o.role !== ROLES.PROPERTY_OWNER) throw ApiError.badRequest('INVALID_OWNER', 'المالك المحدد غير موجود أو ليس مالك عقار', { field: 'ownerId' });
+    if (!o || !PUBLISHER_ROLES.includes(o.role)) throw ApiError.badRequest('INVALID_OWNER', 'المالك المحدد غير موجود أو لا يحق له النشر', { field: 'ownerId' });
     owner = o._id;
   }
   return Property.create({ ...rest, owner, location: toLocation({ latitude, longitude }) });

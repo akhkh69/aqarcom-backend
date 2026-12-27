@@ -489,7 +489,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Property' } }, meta: { $ref: '#/components/schemas/PageMeta' } } } } } }
     post:
       tags: [Properties]
-      summary: Publish a listing (property_owner) — location mandatory (FR-05, BR-04)
+      summary: Publish a listing (property_owner, project_owner, admin) — location mandatory (FR-05, BR-04)
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PropertyInput' } } } }
       responses: { '201': { description: Created }, '400': { $ref: '#/components/responses/Error' }, '403': { description: Wrong role } }
   /properties/map:
@@ -511,7 +511,7 @@ paths:
   /properties/mine:
     get:
       tags: [Properties]
-      summary: My listings (property_owner)
+      summary: My listings (property_owner, project_owner)
       parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: status, in: query, schema: { type: string, enum: [active, hidden] } }]
       responses: { '200': { description: OK } }
   /properties/favorites:
@@ -566,7 +566,7 @@ paths:
   /tenders:
     get:
       tags: [Tenders]
-      summary: Browse tenders (project_owner, contractor, admin — hidden from individual users, NFR-04)
+      summary: Browse tenders (property_owner, project_owner, contractor, admin — hidden from individual users, NFR-04)
       parameters:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/limit'
@@ -578,13 +578,13 @@ paths:
       responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Tender' } }, meta: { $ref: '#/components/schemas/PageMeta' } } } } } } }
     post:
       tags: [Tenders]
-      summary: Create a tender as draft (project_owner, FR-10)
+      summary: Create a tender as draft (property_owner, project_owner, admin, FR-10)
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TenderInput' } } } }
       responses: { '201': { description: Created (status=draft) }, '400': { description: 'WEIGHTS_INVALID (details.suggestion) / DEADLINE_INVALID' } }
   /tenders/mine:
     get:
       tags: [Tenders]
-      summary: My tenders (project_owner) — all statuses
+      summary: My tenders (property_owner, project_owner) — all statuses
       parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: status, in: query, schema: { type: string } }]
       responses: { '200': { description: OK } }
   /tenders/{id}:
@@ -697,7 +697,7 @@ paths:
   /uploads:
     post:
       tags: [Uploads]
-      summary: Start a resumable upload session (project_owner)
+      summary: Start a resumable upload session (property_owner, project_owner, admin)
       requestBody: { content: { application/json: { schema: { type: object, properties: { fileName: { type: string }, mimeType: { type: string, example: application/pdf }, totalSize: { type: integer }, chunkSize: { type: integer, example: 1048576 } } } } } }
       responses: { '201': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/UploadSession' } } } } } } }
   /uploads/{id}:

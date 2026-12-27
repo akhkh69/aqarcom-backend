@@ -7,7 +7,7 @@ const env = require('../config/env');
 const ApiError = require('../utils/ApiError');
 const fileStore = require('../utils/fileStore');
 const { Tender, TenderDocument, TenderView, Bid, User } = require('../models');
-const { ROLES, TENDER_STATUS, CONTENT_STATUS, NOTIFICATION_TYPES, ALLOWED_DOC_MIME } = require('../config/constants');
+const { ROLES, PUBLISHER_ROLES, TENDER_STATUS, CONTENT_STATUS, NOTIFICATION_TYPES, ALLOWED_DOC_MIME } = require('../config/constants');
 const notifications = require('./notification.service');
 
 const MB = 1024 * 1024;
@@ -58,10 +58,10 @@ function assertFutureDeadline(deadline) {
   }
 }
 
-async function resolveOwner(user, ownerId, role) {
+async function resolveOwner(user, ownerId, roles) {
   if (!ownerId || !isAdmin(user)) return user._id;
   const o = await User.findById(ownerId);
-  if (!o || o.role !== role) throw ApiError.badRequest('INVALID_OWNER', 'المالك المحدد غير موجود أو لا يحمل الصفة المطلوبة', { field: 'ownerId' });
+  if (!o || !roles.includes(o.role)) throw ApiError.badRequest('INVALID_OWNER', 'المالك المحدد غير موجود أو لا يحمل الصفة المطلوبة', { field: 'ownerId' });
   return o._id;
 }
 
@@ -77,7 +77,7 @@ async function create(user, data) {
   const deadline = new Date(data.deadline);
   assertFutureDeadline(deadline);
   const { latitude, longitude, ownerId, ...rest } = data;
-  const owner = await resolveOwner(user, ownerId, ROLES.PROJECT_OWNER);
+  const owner = await resolveOwner(user, ownerId, PUBLISHER_ROLES);
   const doc = { ...rest, deadline, originalDeadline: deadline, owner, status: TENDER_STATUS.DRAFT };
   if (latitude !== undefined && longitude !== undefined) doc.location = { type: 'Point', coordinates: [longitude, latitude] };
   return Tender.create(doc);

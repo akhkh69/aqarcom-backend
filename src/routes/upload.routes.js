@@ -5,11 +5,11 @@ const validate = require('../middleware/validate');
 const upload = require('../middleware/upload');
 const env = require('../config/env');
 const { authenticate, authorize } = require('../middleware/auth');
-const { ROLES } = require('../config/constants');
+const { ROLES, PUBLISHER_ROLES } = require('../config/constants');
 const v = require('../validators');
 
 const router = express.Router();
-router.use(authenticate, authorize(ROLES.PROJECT_OWNER, ROLES.ADMIN));
+router.use(authenticate, authorize(...PUBLISHER_ROLES, ROLES.ADMIN));
 
 const rawChunk = express.raw({ type: 'application/octet-stream', limit: `${env.chunkSizeMaxMb}mb` });
 const chunkBody = (req, res, next) => (req.is('multipart/form-data') ? upload.chunk(req, res, next) : rawChunk(req, res, next));

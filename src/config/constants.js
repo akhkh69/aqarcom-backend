@@ -11,8 +11,11 @@ const ROLES = Object.freeze({
 /** Roles a visitor may pick when registering (FR-01). */
 const REGISTRABLE_ROLES = [ROLES.USER, ROLES.PROPERTY_OWNER, ROLES.PROJECT_OWNER, ROLES.CONTRACTOR];
 
+/** Roles that may publish both property listings and tenders (admin aside). */
+const PUBLISHER_ROLES = [ROLES.PROPERTY_OWNER, ROLES.PROJECT_OWNER];
+
 /** Roles allowed into the B2B tenders section (NFR-04 — hidden from individual users). */
-const B2B_ROLES = [ROLES.PROJECT_OWNER, ROLES.CONTRACTOR, ROLES.ADMIN];
+const B2B_ROLES = [...PUBLISHER_ROLES, ROLES.CONTRACTOR, ROLES.ADMIN];
 
 const VERIFICATION_STATUS = Object.freeze({
   NONE: 'none',
@@ -102,6 +105,7 @@ const ALLOWED_IMAGE_MIME = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/web
 module.exports = {
   ROLES,
   REGISTRABLE_ROLES,
+  PUBLISHER_ROLES,
   B2B_ROLES,
   VERIFICATION_STATUS,
   ACCOUNT_STATUS,

@@ -3,17 +3,17 @@ const c = require('../controllers/tender.controller');
 const validate = require('../middleware/validate');
 const upload = require('../middleware/upload');
 const { authenticate, authorize, requireVerifiedContractor } = require('../middleware/auth');
-const { ROLES, B2B_ROLES } = require('../config/constants');
+const { ROLES, B2B_ROLES, PUBLISHER_ROLES } = require('../config/constants');
 const v = require('../validators');
 
 // the whole B2B section is closed to individual users / property owners (NFR-04)
 router.use(authenticate, authorize(...B2B_ROLES));
 
-const projectOwner = authorize(ROLES.PROJECT_OWNER);
-const ownerOrAdmin = authorize(ROLES.PROJECT_OWNER, ROLES.ADMIN);
+const publisher = authorize(...PUBLISHER_ROLES);
+const ownerOrAdmin = authorize(...PUBLISHER_ROLES, ROLES.ADMIN);
 
 router.get('/', validate(v.tender.list, 'query'), c.list);
-router.get('/mine', projectOwner, validate(v.tender.list, 'query'), c.mine);
+router.get('/mine', publisher, validate(v.tender.list, 'query'), c.mine);
 router.post('/', ownerOrAdmin, validate(v.tender.create), c.create);
 
 router.get('/:id', c.get);
