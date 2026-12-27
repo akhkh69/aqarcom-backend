@@ -38,7 +38,9 @@ function plans() {
 const presentStatus = (p) => ({
   id: String(p._id),
   status: p.status,
-  propertyId: String(p.property),
+  purpose: p.purpose || 'featured_listing',
+  propertyId: p.property ? String(p.property) : null,
+  serviceRequestId: p.serviceRequest ? String(p.serviceRequest) : null,
   planId: p.planId,
   days: p.days,
   amount: p.amount,
@@ -97,7 +99,55 @@ async function createFeaturedIntent(user, { propertyId, planId }) {
   return { paymentId: String(payment._id), clientSecret: intent.client_secret, amount: payment.amount, currency: payment.currency, days: payment.days };
 }
 
-/** Marks a payment paid exactly once and extends the listing — safe when sync and webhook race. */
+const SERVICE_LABELS = {
+  registry_extract: 'إخراج قيد عقاري',
+  market_value: 'تقدير القيمة الرائجة',
+  property_tax: 'ضريبة عقارية',
+};
+
+/** Starts a Stripe payment for a paid real-estate service. The amount comes from the request stored on the server. */
+async function createServiceIntent(user, request) {
+  const s = stripe();
+  if (!s) throw new ApiError(503, 'PAYMENTS_DISABLED', 'الدفع الإلكتروني غير مفعّل حالياً على الخادم');
+  const amountCents = Math.round(request.fee * 100);
+  if (amountCents < 50) throw ApiError.badRequest('AMOUNT_TOO_SMALL', 'المبلغ أقل من الحد الأدنى للدفع الإلكتروني (0.5$)');
+  if (amountCents > 99999999) throw ApiError.badRequest('AMOUNT_TOO_LARGE', 'المبلغ يتجاوز الحد الأعلى للدفع الإلكتروني');
+
+  const payment = await Payment.create({
+    user: user._id,
+    serviceRequest: request._id,
+    purpose: request.type,
+    amount: request.fee,
+    amountCents,
+    currency: request.currency,
+  });
+
+  let intent;
+  try {
+    intent = await s.paymentIntents.create(
+      {
+        amount: amountCents,
+        currency: payment.currency,
+        automatic_payment_methods: { enabled: true },
+        description: `AqarCom ${request.type}`,
+        metadata: { paymentId: String(payment._id), serviceRequestId: String(request._id), userId: String(user._id), purpose: request.type },
+      },
+      { idempotencyKey: `service-${payment._id}` }
+    );
+  } catch (e) {
+    payment.status = PAYMENT_STATUS.FAILED;
+    payment.failureReason = e.message;
+    await payment.save();
+    logger.error('stripe paymentIntents.create failed', e);
+    throw new ApiError(502, 'PAYMENT_PROVIDER_ERROR', 'تعذّر الاتصال بمزوّد الدفع، حاول لاحقاً');
+  }
+
+  payment.stripePaymentIntentId = intent.id;
+  await payment.save();
+  return { paymentId: String(payment._id), clientSecret: intent.client_secret, amount: payment.amount, currency: payment.currency };
+}
+
+/** Marks a payment paid exactly once and delivers what was bought — safe when sync and webhook race. */
 async function markPaid(payment, intent) {
   if (intent.amount !== payment.amountCents || String(intent.currency).toLowerCase() !== payment.currency) {
     logger.error(`payment ${payment._id}: Stripe amount/currency mismatch`);
@@ -109,6 +159,12 @@ async function markPaid(payment, intent) {
     { new: true }
   );
   if (!claimed) return Payment.findById(payment._id);
+
+  if (claimed.purpose && claimed.purpose !== 'featured_listing') {
+    // eslint-disable-next-line global-require
+    await require('./realEstate.service').onPaid(claimed);
+    return claimed;
+  }
 
   const property = await Property.findById(claimed.property);
   const now = Date.now();
@@ -134,11 +190,16 @@ async function markFailed(payment, reason) {
     { new: true }
   );
   if (updated) {
+    const service = updated.purpose && updated.purpose !== 'featured_listing';
     await notifications.notify(updated.user, {
       type: NOTIFICATION_TYPES.PAYMENT_FAILED,
       title: 'لم تتم عملية الدفع',
-      body: 'لم تنجح عملية الدفع لتمييز الإعلان، يمكنك المحاولة مرة أخرى.',
-      data: { propertyId: String(updated.property), paymentId: String(updated._id) },
+      body: service
+        ? `لم تنجح عملية الدفع لخدمة «${SERVICE_LABELS[updated.purpose]}»، يمكنك المحاولة مرة أخرى.`
+        : 'لم تنجح عملية الدفع لتمييز الإعلان، يمكنك المحاولة مرة أخرى.',
+      data: service
+        ? { serviceRequestId: String(updated.serviceRequest), paymentId: String(updated._id) }
+        : { propertyId: String(updated.property), paymentId: String(updated._id) },
     });
   }
   return updated || Payment.findById(payment._id);
@@ -204,4 +265,4 @@ async function listMine(user, { skip, limit }) {
   return { items: items.map(presentStatus), total };
 }
 
-module.exports = { plans, isEnabled, createFeaturedIntent, sync, handleWebhook, expireFeatured, listMine, setClient };
+module.exports = { plans, isEnabled, createFeaturedIntent, createServiceIntent, SERVICE_LABELS, sync, handleWebhook, expireFeatured, listMine, setClient };

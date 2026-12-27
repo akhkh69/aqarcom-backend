@@ -1,15 +1,20 @@
-/** FR-29 — one Stripe PaymentIntent for featuring a property. The server is the only one that marks it paid. */
+/** FR-29 — one Stripe PaymentIntent (featured listing or a paid real-estate service). The server is the only one that marks it paid. */
 const mongoose = require('mongoose');
-const { PAYMENT_STATUS } = require('../config/constants');
+const { PAYMENT_STATUS, SERVICE_TYPES } = require('../config/constants');
 const { toJSONPlugin } = require('./plugins');
+
+function isFeatured() {
+  return !this.purpose || this.purpose === 'featured_listing';
+}
 
 const paymentSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    property: { type: mongoose.Schema.Types.ObjectId, ref: 'Property', required: true, index: true },
-    purpose: { type: String, enum: ['featured_listing'], default: 'featured_listing' },
-    planId: { type: String, required: true },
-    days: { type: Number, required: true, min: 1 },
+    property: { type: mongoose.Schema.Types.ObjectId, ref: 'Property', index: true, required: isFeatured },
+    serviceRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceRequest', index: true },
+    purpose: { type: String, enum: ['featured_listing', ...Object.values(SERVICE_TYPES)], default: 'featured_listing' },
+    planId: { type: String, required: isFeatured },
+    days: { type: Number, min: 1, required: isFeatured },
     amount: { type: Number, required: true, min: 0 },
     amountCents: { type: Number, required: true, min: 1 },
     currency: { type: String, required: true, lowercase: true },

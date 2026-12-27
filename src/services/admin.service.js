@@ -3,7 +3,7 @@
  * and FR-28 (aggregate indicators only, no personal data).
  */
 const ApiError = require('../utils/ApiError');
-const { User, Property, Tender, Bid, EvaluationResult, ModerationLog, VerificationRequest, LoginAttempt, RefreshToken } = require('../models');
+const { User, Property, Tender, Bid, EvaluationResult, ModerationLog, VerificationRequest, LoginAttempt, RefreshToken, ServiceRequest } = require('../models');
 const { CONTENT_STATUS, NOTIFICATION_TYPES, ROLES, ACCOUNT_STATUS, REGISTRABLE_ROLES } = require('../config/constants');
 const notifications = require('./notification.service');
 
@@ -191,6 +191,17 @@ const groupCount = async (Model, field, match = {}) => {
 };
 
 /** FR-28 — aggregate counters only. */
+async function serviceCounts() {
+  const rows = await ServiceRequest.aggregate([{ $group: { _id: { type: '$type', status: '$status' }, n: { $sum: 1 } } }]);
+  const out = { pendingExtracts: 0, byType: {} };
+  rows.forEach((r) => {
+    out.byType[r._id.type] = out.byType[r._id.type] || {};
+    out.byType[r._id.type][r._id.status] = r.n;
+    if (r._id.type === 'registry_extract' && r._id.status === 'processing') out.pendingExtracts = r.n;
+  });
+  return out;
+}
+
 async function stats() {
   const since30 = new Date(Date.now() - 30 * 86400000);
   const [
@@ -249,6 +260,7 @@ async function stats() {
       averageActivePerTender: tendersWithBids.length ? Math.round(((bidsTotal - bidsWithdrawn) / tendersWithBids.length) * 100) / 100 : 0,
       shortlistedRows: shortlistRows,
     },
+    services: await serviceCounts(),
     generatedAt: new Date().toISOString(),
   };
 }

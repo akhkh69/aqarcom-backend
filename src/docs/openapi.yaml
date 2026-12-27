@@ -37,6 +37,8 @@ tags:
     description: FR-24, FR-27, FR-28
   - name: Payments
     description: FR-29 (featured listings through Stripe)
+  - name: Services
+    description: Paid real-estate services through Stripe — registry extract, market value estimate, property tax
   - name: Meta
 
 components:
@@ -903,3 +905,43 @@ paths:
     delete: { tags: [Admin], parameters: [{ $ref: '#/components/parameters/id' }], summary: Delete a bid while its tender is open (FR-13), responses: { '200': { description: OK }, '409': { description: TENDER_CLOSED } } }
   /admin/payments:
     get: { tags: [Admin], summary: Payment records (read only), parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: status, in: query, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /services/settings:
+    get: { tags: [Services], summary: Service prices, tax rate and whether payments are enabled, responses: { '200': { description: OK } } }
+  /services/zones:
+    get: { tags: [Services], summary: Real-estate zones for the picker (no prices), parameters: [{ name: q, in: query, schema: { type: string } }, { name: city, in: query, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /services/requests:
+    post:
+      tags: [Services]
+      summary: Order a service (fee is set by the server). registry_extract needs city, zoneCode or zoneName, propertyNumber; market_value needs zoneId and area; property_tax (user, property_owner) needs a completed marketValueRequestId
+      requestBody: { content: { application/json: { schema: { type: object, required: [type], properties: { type: { type: string, enum: [registry_extract, market_value, property_tax] }, city: { type: string }, zoneCode: { type: string }, zoneName: { type: string }, propertyNumber: { type: string }, ownerName: { type: string }, zoneId: { type: string }, area: { type: number }, marketValueRequestId: { type: string }, notes: { type: string } } } } } }
+      responses: { '201': { description: Created } }
+  /services/requests/mine:
+    get: { tags: [Services], summary: My service requests, parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: type, in: query, schema: { type: string, enum: [registry_extract, market_value, property_tax] } }, { name: status, in: query, schema: { type: string, enum: [pending_payment, processing, completed, rejected, canceled] } }], responses: { '200': { description: OK } } }
+  /services/requests/{id}:
+    get: { tags: [Services], summary: One of my requests (with the result once paid), parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /services/requests/{id}/pay:
+    post: { tags: [Services], summary: Start the Stripe payment — returns clientSecret; confirm with POST /payments/:id/sync, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '201': { description: Created } } }
+  /services/requests/{id}/cancel:
+    post: { tags: [Services], summary: Cancel an unpaid request, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /services/requests/{id}/document:
+    get: { tags: [Services], summary: Download the registry extract file, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: File } } }
+  /admin/service-settings:
+    get: { tags: [Admin], summary: Service prices and tax rate, responses: { '200': { description: OK } } }
+    patch: { tags: [Admin], summary: Change service prices / tax rate, requestBody: { content: { application/json: { schema: { type: object, properties: { registryExtractFee: { type: number }, marketValueFee: { type: number }, taxRatePercent: { type: number } } } } } }, responses: { '200': { description: OK } } }
+  /admin/zones:
+    get: { tags: [Admin], summary: Real-estate zones with price per m², parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: q, in: query, schema: { type: string } }, { name: city, in: query, schema: { type: string } }], responses: { '200': { description: OK } } }
+    post: { tags: [Admin], summary: Add a zone, requestBody: { content: { application/json: { schema: { type: object, required: [code, name, city, pricePerSqm], properties: { code: { type: string }, name: { type: string }, city: { type: string }, pricePerSqm: { type: number }, isActive: { type: boolean }, notes: { type: string } } } } } }, responses: { '201': { description: Created } } }
+  /admin/zones/{id}:
+    patch: { tags: [Admin], summary: Edit a zone, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
+    delete: { tags: [Admin], summary: Delete a zone, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /admin/service-requests:
+    get: { tags: [Admin], summary: All service requests, parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: type, in: query, schema: { type: string, enum: [registry_extract, market_value, property_tax] } }, { name: status, in: query, schema: { type: string, enum: [pending_payment, processing, completed, rejected, canceled] } }, { name: user, in: query, schema: { type: string } }, { name: q, in: query, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /admin/service-requests/{id}:
+    get: { tags: [Admin], summary: One service request, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /admin/service-requests/{id}/document:
+    get: { tags: [Admin], summary: Download the uploaded extract, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: File } } }
+    post: { tags: [Admin], summary: Upload the registry extract (PDF or image) and complete the request, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], requestBody: { content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary }, note: { type: string } } } } } }, responses: { '200': { description: OK } } }
+  /admin/service-requests/{id}/reject:
+    post: { tags: [Admin], summary: Reject a paid request with a reason, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string } } } } } }, responses: { '200': { description: OK } } }
+  /admin/service-requests/{id}/market-value:
+    patch: { tags: [Admin], summary: Correct an issued market value, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], requestBody: { content: { application/json: { schema: { type: object, required: [marketValue], properties: { marketValue: { type: number }, note: { type: string } } } } } }, responses: { '200': { description: OK } } }
