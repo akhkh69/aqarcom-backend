@@ -6,7 +6,7 @@
 const env = require('../config/env');
 const ApiError = require('../utils/ApiError');
 const fileStore = require('../utils/fileStore');
-const { Tender, TenderDocument, TenderView, Bid } = require('../models');
+const { Tender, TenderDocument, TenderView, Bid, User } = require('../models');
 const { ROLES, TENDER_STATUS, CONTENT_STATUS, NOTIFICATION_TYPES, ALLOWED_DOC_MIME } = require('../config/constants');
 const notifications = require('./notification.service');
 
@@ -58,10 +58,17 @@ function assertFutureDeadline(deadline) {
   }
 }
 
+async function resolveOwner(user, ownerId, role) {
+  if (!ownerId || !isAdmin(user)) return user._id;
+  const o = await User.findById(ownerId);
+  if (!o || o.role !== role) throw ApiError.badRequest('INVALID_OWNER', 'المالك المحدد غير موجود أو لا يحمل الصفة المطلوبة', { field: 'ownerId' });
+  return o._id;
+}
+
 async function loadOwned(id, user) {
   const t = await Tender.findById(id);
   if (!t || t.visibility === CONTENT_STATUS.DELETED) throw ApiError.notFound('TENDER_NOT_FOUND', 'المناقصة غير موجودة');
-  if (!isOwner(t, user)) throw ApiError.forbidden('NOT_TENDER_OWNER', 'هذه المناقصة ليست لك');
+  if (!isOwner(t, user) && !isAdmin(user)) throw ApiError.forbidden('NOT_TENDER_OWNER', 'هذه المناقصة ليست لك');
   return t;
 }
 
@@ -69,8 +76,9 @@ async function create(user, data) {
   assertWeights(data.priceWeight, data.durationWeight);
   const deadline = new Date(data.deadline);
   assertFutureDeadline(deadline);
-  const { latitude, longitude, ...rest } = data;
-  const doc = { ...rest, deadline, originalDeadline: deadline, owner: user._id, status: TENDER_STATUS.DRAFT };
+  const { latitude, longitude, ownerId, ...rest } = data;
+  const owner = await resolveOwner(user, ownerId, ROLES.PROJECT_OWNER);
+  const doc = { ...rest, deadline, originalDeadline: deadline, owner, status: TENDER_STATUS.DRAFT };
   if (latitude !== undefined && longitude !== undefined) doc.location = { type: 'Point', coordinates: [longitude, latitude] };
   return Tender.create(doc);
 }
@@ -310,6 +318,7 @@ async function listMine(user, q, { skip, limit }) {
 
 module.exports = {
   present,
+  resolveOwner,
   create,
   update,
   publish,

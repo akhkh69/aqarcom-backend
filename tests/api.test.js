@@ -505,3 +505,85 @@ describe('Admin (FR-28)', () => {
     expect((await request(app).get(`${API}/admin/stats`).set(auth(users.owner))).status).toBe(403);
   });
 });
+
+describe('Full administration from the app', () => {
+  test('admin creates, edits, resets password of and deletes a user', async () => {
+    const email = `made.${Date.now()}@test.sy`;
+    const c = await request(app)
+      .post(`${API}/admin/users`)
+      .set(auth(users.admin))
+      .send({ fullName: 'مستخدم من الإدارة', email, phone: '+963944000222', password: 'Passw0rd1', role: 'contractor', companyName: 'شركة', verificationStatus: 'verified' });
+    expect(c.status).toBe(201);
+    expect(c.body.data.status).toBe('active');
+    expect(c.body.data.verificationStatus).toBe('verified');
+    expect(JSON.stringify(c.body)).not.toContain('passwordHash');
+    const id = c.body.data.id;
+
+    expect((await request(app).post(`${API}/admin/users`).set(auth(users.admin)).send({ fullName: 'مكرر', email, phone: '+963944000222', password: 'Passw0rd1', role: 'user' })).status).toBe(409);
+    expect((await request(app).post(`${API}/admin/users`).set(auth(users.owner)).send({})).status).toBe(403);
+
+    const e = await request(app).patch(`${API}/admin/users/${id}`).set(auth(users.admin)).send({ fullName: 'اسم جديد', city: 'حلب' });
+    expect(e.status).toBe(200);
+    expect(e.body.data.fullName).toBe('اسم جديد');
+
+    expect((await request(app).post(`${API}/admin/users/${id}/password`).set(auth(users.admin)).send({ newPassword: 'short' })).status).toBe(400);
+    expect((await request(app).post(`${API}/admin/users/${id}/password`).set(auth(users.admin)).send({ newPassword: 'NewPassw0rd9' })).status).toBe(200);
+    expect((await request(app).post(`${API}/auth/login`).send({ email, password: 'Passw0rd1' })).status).toBe(401);
+    expect((await request(app).post(`${API}/auth/login`).send({ email, password: 'NewPassw0rd9' })).status).toBe(200);
+
+    expect((await request(app).delete(`${API}/admin/users/${id}`).set(auth(users.admin))).status).toBe(200);
+    expect(await User.exists({ _id: id })).toBeNull();
+    expect((await request(app).delete(`${API}/admin/users/${users.admin.id}`).set(auth(users.admin))).status).toBe(403);
+  });
+
+  test('admin creates, publishes and lists tenders on behalf of a project owner', async () => {
+    const t = await request(app)
+      .post(`${API}/tenders`)
+      .set(auth(users.admin))
+      .send({ title: 'مناقصة من الإدارة', tenderType: 'construction', city: 'دمشق', deadline: new Date(Date.now() + 3600e3).toISOString(), priceWeight: 50, durationWeight: 50, ownerId: users.owner.id });
+    expect(t.status).toBe(201);
+    expect(t.body.data.owner.id).toBe(users.owner.id);
+    const u = await request(app).patch(`${API}/tenders/${t.body.data.id}`).set(auth(users.admin)).send({ title: 'عنوان معدّل من الإدارة' });
+    expect(u.status).toBe(200);
+    const d = await request(app).post(`${API}/tenders/${t.body.data.id}/documents`).set(auth(users.admin)).attach('file', PDF, { filename: 'spec.pdf', contentType: 'application/pdf' });
+    expect(d.status).toBe(201);
+    expect((await request(app).post(`${API}/tenders/${t.body.data.id}/publish`).set(auth(users.admin))).status).toBe(200);
+    const list = await request(app).get(`${API}/admin/tenders?q=${encodeURIComponent('معدّل من الإدارة')}`).set(auth(users.admin));
+    expect(list.status).toBe(200);
+    expect(list.body.data.length).toBe(1);
+    expect((await request(app).post(`${API}/tenders`).set(auth(users.admin)).send({ title: 'خطأ', tenderType: 'construction', deadline: new Date(Date.now() + 3600e3).toISOString(), priceWeight: 50, durationWeight: 50, ownerId: users.c1.id })).status).toBe(400);
+  });
+
+  test('admin edits and deletes bids only while the tender is open (FR-13)', async () => {
+    const t = await createOpenTender(users.owner);
+    const b = await request(app).post(`${API}/tenders/${t.id}/bids`).set(auth(users.c1)).send({ totalPrice: 1000, durationDays: 10 });
+    expect(b.status).toBe(201);
+    const list = await request(app).get(`${API}/admin/bids?tender=${t.id}`).set(auth(users.admin));
+    expect(list.body.data.length).toBe(1);
+    expect(list.body.data[0].contractor.id).toBe(users.c1.id);
+    const e = await request(app).patch(`${API}/admin/bids/${b.body.data.id}`).set(auth(users.admin)).send({ totalPrice: 900 });
+    expect(e.status).toBe(200);
+    expect(e.body.data.totalPrice).toBe(900);
+    expect((await request(app).delete(`${API}/admin/bids/${b.body.data.id}`).set(auth(users.admin))).status).toBe(200);
+    expect((await Tender.findById(t.id)).activeBidsCount).toBe(0);
+
+    const b2 = await request(app).post(`${API}/tenders/${t.id}/bids`).set(auth(users.c2)).send({ totalPrice: 1000, durationDays: 10 });
+    await expireDeadline(t.id);
+    expect((await request(app).patch(`${API}/admin/bids/${b2.body.data.id}`).set(auth(users.admin)).send({ totalPrice: 1 })).status).toBe(409);
+    expect((await request(app).delete(`${API}/admin/bids/${b2.body.data.id}`).set(auth(users.admin))).status).toBe(409);
+  });
+
+  test('admin lists properties and payments, deletes a verification request', async () => {
+    const p = await request(app).get(`${API}/admin/properties`).set(auth(users.admin));
+    expect(p.status).toBe(200);
+    expect(Array.isArray(p.body.data)).toBe(true);
+    expect((await request(app).get(`${API}/admin/payments`).set(auth(users.admin))).status).toBe(200);
+
+    const c = await register('contractor', { companyName: 'للحذف' });
+    const sub = await request(app).post(`${API}/verification`).set(auth(c)).attach('engineers_syndicate', PDF, { filename: 'c.pdf', contentType: 'application/pdf' });
+    expect(sub.status).toBe(201);
+    const del = await request(app).delete(`${API}/admin/verifications/${sub.body.data.id}`).set(auth(users.admin));
+    expect(del.status).toBe(200);
+    expect(del.body.data.verificationStatus).toBe('none');
+  });
+});

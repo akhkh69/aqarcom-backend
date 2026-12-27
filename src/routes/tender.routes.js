@@ -14,16 +14,16 @@ const ownerOrAdmin = authorize(ROLES.PROJECT_OWNER, ROLES.ADMIN);
 
 router.get('/', validate(v.tender.list, 'query'), c.list);
 router.get('/mine', projectOwner, validate(v.tender.list, 'query'), c.mine);
-router.post('/', projectOwner, validate(v.tender.create), c.create);
+router.post('/', ownerOrAdmin, validate(v.tender.create), c.create);
 
 router.get('/:id', c.get);
-router.patch('/:id', projectOwner, validate(v.tender.update), c.update);
-router.post('/:id/publish', projectOwner, c.publish);
-router.post('/:id/extend', projectOwner, validate(v.tender.extend), c.extend);
-router.post('/:id/cancel', projectOwner, validate(v.tender.cancel), c.cancel);
+router.patch('/:id', ownerOrAdmin, validate(v.tender.update), c.update);
+router.post('/:id/publish', ownerOrAdmin, c.publish);
+router.post('/:id/extend', ownerOrAdmin, validate(v.tender.extend), c.extend);
+router.post('/:id/cancel', ownerOrAdmin, validate(v.tender.cancel), c.cancel);
 
 // specification book (FR-11, FR-15)
-router.post('/:id/documents', projectOwner, upload.tenderDocument, validate(v.tender.documentMeta), c.uploadDocument);
+router.post('/:id/documents', ownerOrAdmin, upload.tenderDocument, validate(v.tender.documentMeta), c.uploadDocument);
 router.get('/:id/documents', c.listDocuments);
 router.get('/:id/documents/latest/download', c.downloadLatest);
 router.get('/:id/documents/:version/download', c.downloadVersion);
@@ -34,6 +34,6 @@ router.get('/:id/bids', ownerOrAdmin, c.tenderBids);
 
 // evaluation & award (FR-18, FR-20)
 router.get('/:id/shortlist', ownerOrAdmin, c.shortlist);
-router.post('/:id/award', projectOwner, validate(v.tender.award), c.award);
+router.post('/:id/award', ownerOrAdmin, validate(v.tender.award), c.award);
 
 module.exports = router;

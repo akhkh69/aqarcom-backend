@@ -9,7 +9,7 @@ const { ROLES } = require('../config/constants');
 const v = require('../validators');
 
 const router = express.Router();
-router.use(authenticate, authorize(ROLES.PROJECT_OWNER));
+router.use(authenticate, authorize(ROLES.PROJECT_OWNER, ROLES.ADMIN));
 
 const rawChunk = express.raw({ type: 'application/octet-stream', limit: `${env.chunkSizeMaxMb}mb` });
 const chunkBody = (req, res, next) => (req.is('multipart/form-data') ? upload.chunk(req, res, next) : rawChunk(req, res, next));

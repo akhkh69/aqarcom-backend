@@ -176,7 +176,7 @@ async function getShortlist(tenderId, user) {
 async function award(tenderId, user, bidId) {
   const t = await Tender.findById(tenderId);
   if (!t) throw ApiError.notFound('TENDER_NOT_FOUND', 'المناقصة غير موجودة');
-  if (String(t.owner) !== String(user._id)) throw ApiError.forbidden('NOT_TENDER_OWNER', 'هذه المناقصة ليست لك');
+  if (String(t.owner) !== String(user._id) && user.role !== ROLES.ADMIN) throw ApiError.forbidden('NOT_TENDER_OWNER', 'هذه المناقصة ليست لك');
   if (t.status === TENDER_STATUS.AWARDED) throw ApiError.conflict('TENDER_ALREADY_AWARDED', 'تم إرساء هذه المناقصة مسبقاً وهي مقفلة نهائياً');
   if (t.status !== TENDER_STATUS.SHORTLIST_READY) throw ApiError.conflict('INVALID_STATE', 'لا يمكن الإرساء إلا بعد جهوزية قائمة الترشيح');
 

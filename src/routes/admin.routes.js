@@ -16,7 +16,11 @@ router.post('/tenders/:id/moderate', validate(v.admin.moderate), c.moderateTende
 router.get('/tenders/:id/moderation-history', c.tenderHistory);
 
 router.get('/users', validate(v.admin.users, 'query'), c.users);
+router.post('/users', validate(v.admin.createUser), c.createUser);
 router.get('/users/:id', c.user);
+router.patch('/users/:id', validate(v.admin.updateUser), c.updateUser);
+router.delete('/users/:id', c.deleteUser);
+router.post('/users/:id/password', validate(v.admin.setPassword), c.setPassword);
 // approve | reject | suspend | reactivate — the only way an account gains privileges
 router.post('/users/:id/:action(approve|reject|suspend|reactivate)', validate(v.admin.userAction), c.userAction);
 router.post('/users/:id/role', validate(v.admin.changeRole), c.changeRole);
@@ -27,5 +31,14 @@ router.get('/verifications', validate(v.admin.verifications, 'query'), c.verific
 router.get('/verifications/:id', c.verification);
 router.get('/verifications/:id/documents/:docId', c.verificationDocument);
 router.post('/verifications/:id/decision', validate(v.admin.verificationDecision), c.decideVerification);
+router.delete('/verifications/:id', c.deleteVerification);
+
+// full listings for the app & web dashboard
+router.get('/properties', validate(v.admin.properties, 'query'), c.properties);
+router.get('/tenders', validate(v.admin.tenders, 'query'), c.tenders);
+router.get('/bids', validate(v.admin.bids, 'query'), c.bids);
+router.patch('/bids/:id', validate(v.admin.updateBid), c.updateBid);
+router.delete('/bids/:id', c.deleteBid);
+router.get('/payments', validate(v.admin.payments, 'query'), c.payments);
 
 module.exports = router;

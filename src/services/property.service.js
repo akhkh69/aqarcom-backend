@@ -7,7 +7,7 @@ const mongoose = require('mongoose');
 const env = require('../config/env');
 const ApiError = require('../utils/ApiError');
 const fileStore = require('../utils/fileStore');
-const { Property, Favorite } = require('../models');
+const { Property, Favorite, User } = require('../models');
 const { ROLES, CONTENT_STATUS, ALLOWED_IMAGE_MIME } = require('../config/constants');
 
 const PUBLIC_IMAGE_PREFIX = '/files/';
@@ -67,8 +67,14 @@ function toLocation({ latitude, longitude }) {
 }
 
 async function create(user, data) {
-  const { latitude, longitude, ...rest } = data;
-  return Property.create({ ...rest, owner: user._id, location: toLocation({ latitude, longitude }) });
+  const { latitude, longitude, ownerId, ...rest } = data;
+  let owner = user._id;
+  if (ownerId && user.role === ROLES.ADMIN) {
+    const o = await User.findById(ownerId);
+    if (!o || o.role !== ROLES.PROPERTY_OWNER) throw ApiError.badRequest('INVALID_OWNER', 'المالك المحدد غير موجود أو ليس مالك عقار', { field: 'ownerId' });
+    owner = o._id;
+  }
+  return Property.create({ ...rest, owner, location: toLocation({ latitude, longitude }) });
 }
 
 async function loadEditable(id, user) {

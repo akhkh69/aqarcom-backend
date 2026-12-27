@@ -72,6 +72,7 @@ const property = {
     city: propertyBase.city.required(),
     latitude: lat.required().messages({ 'any.required': 'يجب تحديد موقع العقار على الخريطة' }),
     longitude: lng.required().messages({ 'any.required': 'يجب تحديد موقع العقار على الخريطة' }),
+    ownerId: objectId,
   }),
   update: Joi.object(propertyBase).min(1),
   search: Joi.object({
@@ -123,6 +124,7 @@ const tender = {
     priceWeight: weight.required(),
     durationWeight: weight.required(),
     deadline: Joi.date().iso().required(),
+    ownerId: objectId,
   }).and('latitude', 'longitude'),
   update: Joi.object({
     title: Joi.string().trim().min(3).max(200),
@@ -196,6 +198,49 @@ const admin = {
     tenderStatus: Joi.string().valid(...Object.values(TENDER_STATUS)),
   }),
   verifications: Joi.object({ ...page, status: Joi.string().valid('pending', 'approved', 'rejected') }),
+  createUser: Joi.object({
+    fullName: Joi.string().trim().min(2).max(120).required(),
+    email: Joi.string().email().required(),
+    phone: phone.required(),
+    whatsapp: phone.allow(''),
+    password: password.required(),
+    role: Joi.string().valid(...REGISTRABLE_ROLES).required(),
+    status: Joi.string().valid('pending', 'active', 'rejected', 'suspended'),
+    verificationStatus: Joi.string().valid('none', 'pending', 'verified', 'rejected'),
+    companyName: Joi.string().trim().max(200).allow(''),
+    city: Joi.string().trim().max(80).allow(''),
+  }),
+  updateUser: Joi.object({
+    fullName: Joi.string().trim().min(2).max(120),
+    email: Joi.string().email(),
+    phone,
+    whatsapp: phone.allow(''),
+    companyName: Joi.string().trim().max(200).allow(''),
+    city: Joi.string().trim().max(80).allow(''),
+    verificationStatus: Joi.string().valid('none', 'pending', 'verified', 'rejected'),
+  }).min(1),
+  setPassword: Joi.object({ newPassword: password.required() }),
+  properties: Joi.object({
+    ...page,
+    status: Joi.string().valid(...Object.values(CONTENT_STATUS)),
+    purpose: Joi.string().valid(...LISTING_PURPOSES),
+    owner: objectId,
+    q: Joi.string().trim().max(100),
+  }),
+  tenders: Joi.object({
+    ...page,
+    status: Joi.string().valid(...Object.values(TENDER_STATUS)),
+    visibility: Joi.string().valid(...Object.values(CONTENT_STATUS)),
+    owner: objectId,
+    q: Joi.string().trim().max(100),
+  }),
+  bids: Joi.object({ ...page, tender: objectId, contractor: objectId, includeWithdrawn: Joi.boolean() }),
+  updateBid: Joi.object({
+    totalPrice: Joi.number().greater(0).max(1e13),
+    durationDays: Joi.number().integer().min(1).max(36500),
+    notes: Joi.string().trim().max(3000).allow(''),
+  }).min(1),
+  payments: Joi.object({ ...page, status: Joi.string().valid('pending', 'paid', 'failed', 'canceled'), user: objectId }),
 };
 
 const payment = {

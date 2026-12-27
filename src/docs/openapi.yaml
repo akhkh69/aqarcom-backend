@@ -815,11 +815,34 @@ paths:
       summary: List users
       parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: role, in: query, schema: { type: string } }, { name: status, in: query, schema: { type: string } }, { name: q, in: query, schema: { type: string } }]
       responses: { '200': { description: OK } }
+    post:
+      tags: [Admin]
+      summary: Create an account with any non-admin role (active by default)
+      requestBody: { content: { application/json: { schema: { type: object, required: [fullName, email, phone, password, role], properties: { fullName: { type: string }, email: { type: string }, phone: { type: string }, whatsapp: { type: string }, password: { type: string }, role: { type: string, enum: [user, property_owner, project_owner, contractor] }, status: { type: string }, verificationStatus: { type: string }, companyName: { type: string }, city: { type: string } } } } } }
+      responses: { '201': { description: Created }, '409': { description: EMAIL_TAKEN } }
   /admin/users/{id}:
     get:
       tags: [Admin]
       summary: Account details — counts, latest verification, decision history, recent login attempts
       parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { description: OK } }
+    patch:
+      tags: [Admin]
+      summary: Edit account details (name, email, phone, company, city, contractor verification status)
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody: { content: { application/json: { schema: { type: object } } } }
+      responses: { '200': { description: OK } }
+    delete:
+      tags: [Admin]
+      summary: Delete an account — listings and tenders soft-deleted, open bids withdrawn, payments kept
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses: { '200': { description: OK }, '403': { description: CANNOT_MODERATE_ADMIN } }
+  /admin/users/{id}/password:
+    post:
+      tags: [Admin]
+      summary: Set a new password for the user and sign them out everywhere
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { newPassword: { type: string } } } } } }
       responses: { '200': { description: OK } }
   /admin/users/{id}/{action}:
     post:
@@ -855,6 +878,7 @@ paths:
       responses: { '200': { description: OK } }
   /admin/verifications/{id}:
     get: { tags: [Admin], parameters: [{ $ref: '#/components/parameters/id' }], summary: Request details, responses: { '200': { description: OK } } }
+    delete: { tags: [Admin], parameters: [{ $ref: '#/components/parameters/id' }], summary: Delete a verification request (contractor status recalculated), responses: { '200': { description: OK } } }
   /admin/verifications/{id}/documents/{docId}:
     get:
       tags: [Admin]
@@ -868,3 +892,14 @@ paths:
       parameters: [{ $ref: '#/components/parameters/id' }]
       requestBody: { content: { application/json: { schema: { type: object, properties: { decision: { type: string, enum: [approve, reject] }, reason: { type: string } } } } } }
       responses: { '200': { description: OK }, '400': { description: REASON_REQUIRED }, '409': { description: ALREADY_REVIEWED } }
+  /admin/properties:
+    get: { tags: [Admin], summary: All listings (any status), parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: status, in: query, schema: { type: string } }, { name: q, in: query, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /admin/tenders:
+    get: { tags: [Admin], summary: All tenders (any status), parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: status, in: query, schema: { type: string } }, { name: q, in: query, schema: { type: string } }], responses: { '200': { description: OK } } }
+  /admin/bids:
+    get: { tags: [Admin], summary: All bids with contractor and tender, parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: tender, in: query, schema: { type: string } }, { name: includeWithdrawn, in: query, schema: { type: boolean } }], responses: { '200': { description: OK } } }
+  /admin/bids/{id}:
+    patch: { tags: [Admin], parameters: [{ $ref: '#/components/parameters/id' }], summary: Edit a bid while its tender is open (FR-13), responses: { '200': { description: OK }, '409': { description: TENDER_CLOSED } } }
+    delete: { tags: [Admin], parameters: [{ $ref: '#/components/parameters/id' }], summary: Delete a bid while its tender is open (FR-13), responses: { '200': { description: OK }, '409': { description: TENDER_CLOSED } } }
+  /admin/payments:
+    get: { tags: [Admin], summary: Payment records (read only), parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { name: status, in: query, schema: { type: string } }], responses: { '200': { description: OK } } }
